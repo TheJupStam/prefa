@@ -16,9 +16,15 @@ The Greek trick-taking card game for three, played in your browser against two c
 
 32 cards, 3 players, 10 cards each. Bid how many tricks (6–10) you'll take and with which trump. The winner picks up the 2 talon cards, discards 2, and plays against the two defenders. Make your contract to lower your kasa; go down and it rises. Clear your kasa to zero to win. Full details: [documentation/RULES.md](documentation/RULES.md).
 
-## Found a bug?
+## A vibe-coded project, just for fun
 
-Please [open an issue](https://github.com/TheJupStam/prefa/issues/new) with what happened and, if you can, what you clicked. Rule differences from how you play are welcome too. Prefa has many house variants.
+This game was built for fun, almost entirely by prompting [Claude](https://claude.com/claude-code) ("vibe coding"). Expect rough edges, and no promises about support or timelines.
+
+## Bugs and feature ideas
+
+[Open an issue](https://github.com/TheJupStam/prefa/issues/new/choose) and pick **Bug report** or **Feature proposal**. Rule differences from how you play are welcome too. Prefa has many house variants.
+
+**Please write issues in English** so Claude can read and work on them. 🙂
 
 ## Run locally
 
