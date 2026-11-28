@@ -109,7 +109,8 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(loadProfile);
   const [opponents, setOpponents] = useState<[Opponent, Opponent]>(() => saved?.opponents ?? randomOpponents());
-  const [showProfile, setShowProfile] = useState(false);
+  const [dialog, setDialog] = useState<'edit' | 'newgame' | null>(null);
+  const [pending, setPending] = useState<[Opponent, Opponent]>(opponents);
   const [locked, setLocked] = useState(false);
   const d = getDict(lang);
   const h = game.hand;
@@ -147,13 +148,24 @@ export default function App() {
     setGame(ng);
   }
 
-  function resetGame() {
+  function resetGame(opps: [Opponent, Opponent]) {
     setGame(newGame());
     setStatus(['', '', '']);
     setHistory([]);
-    setOpponents(randomOpponents());
+    setOpponents(opps);
     setPicked([]);
     setFinalContract(null);
+  }
+
+  function openNewGame() {
+    setPending(randomOpponents());
+    setDialog('newgame');
+    setShowSettings(false);
+  }
+
+  function saveProfile(p: Profile) {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
+    setProfile(p);
   }
 
   // ---- AI driver ----
@@ -207,6 +219,8 @@ export default function App() {
     setPicked((p) => (p.some((x) => sameCard(x, c)) ? p.filter((x) => !sameCard(x, c)) : p.length < 2 ? [...p, c] : p));
   }
 
+  const passerSeat = [0, 1, 2].find((p) => p !== buyer && h.defence[p] === false);
+  const passerName = passerSeat === undefined ? '' : name(passerSeat);
   const lonePlayer =
     game.phase === 'play' && buyer !== null && !h.allPass && [0, 1, 2].filter((p) => p !== buyer && h.defence[p]).length === 1;
 
@@ -324,7 +338,7 @@ export default function App() {
             <div className="row">
               <button
                 onClick={() => {
-                  setShowProfile(true);
+                  setDialog('edit');
                   setShowSettings(false);
                 }}
               >
@@ -332,7 +346,7 @@ export default function App() {
               </button>
             </div>
             <div className="row">
-              <button onClick={resetGame}>{d.newGame}</button>
+              <button onClick={openNewGame}>{d.newGame}</button>
               <button onClick={() => setShowSettings(false)}>{d.close}</button>
             </div>
           </div>
@@ -355,7 +369,11 @@ export default function App() {
               );
             })}
           </div>
-          {lonePlayer && <div className="note">{d.openHand}</div>}
+          {lonePlayer && (
+            <div className="note">
+              {d.lonePlay.replace('{name}', passerName)}
+            </div>
+          )}
           {who >= 0 && !myTurn && game.phase !== 'handOver' && (
             <div className="note">
               {name(who)} {d.waiting}
@@ -426,7 +444,7 @@ export default function App() {
                 {d.nextHand}
               </button>
             ) : (
-              <button className="primary" onClick={resetGame}>
+              <button className="primary" onClick={openNewGame}>
                 {d.newGame}
               </button>
             )}
@@ -471,24 +489,44 @@ export default function App() {
       {!profile && (
         <ProfileDialog
           d={d}
+          mode="welcome"
           initial={{ name: '', avatar: '🧑' }}
+          controlBoth={settings.controlBoth}
           opponents={opponents}
           onReroll={() => setOpponents(randomOpponents())}
-          onSave={(p) => {
-            localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
-            setProfile(p);
+          onSave={(p, both) => {
+            saveProfile(p);
+            setSettings((st) => ({ ...st, controlBoth: both }));
           }}
         />
       )}
-      {profile && showProfile && (
+      {profile && dialog === 'newgame' && (
         <ProfileDialog
           d={d}
+          mode="newgame"
           initial={profile}
-          onCancel={() => setShowProfile(false)}
+          controlBoth={settings.controlBoth}
+          opponents={pending}
+          onReroll={() => setPending(randomOpponents())}
+          onCancel={() => setDialog(null)}
+          onSave={(p, both) => {
+            saveProfile(p);
+            setSettings((st) => ({ ...st, controlBoth: both }));
+            resetGame(pending);
+            setDialog(null);
+          }}
+        />
+      )}
+      {profile && dialog === 'edit' && (
+        <ProfileDialog
+          d={d}
+          mode="edit"
+          initial={profile}
+          controlBoth={settings.controlBoth}
+          onCancel={() => setDialog(null)}
           onSave={(p) => {
-            localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
-            setProfile(p);
-            setShowProfile(false);
+            saveProfile(p);
+            setDialog(null);
           }}
         />
       )}

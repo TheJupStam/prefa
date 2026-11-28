@@ -2,25 +2,33 @@ import { useState } from 'react';
 import type { Dict } from './i18n';
 import { AVATARS, MAX_NAME, cleanName, type Opponent, type Profile } from './players';
 
+export type DialogMode = 'welcome' | 'newgame' | 'edit';
+
 export function ProfileDialog({
   d,
+  mode,
   initial,
+  controlBoth,
   opponents,
   onReroll,
   onSave,
   onCancel,
 }: {
   d: Dict;
+  mode: DialogMode;
   initial: Profile;
-  /** Shown (with a re-roll button) only when starting a fresh game. */
+  controlBoth: boolean;
+  /** Shown (with a re-roll button) when starting a game. */
   opponents?: [Opponent, Opponent];
   onReroll?: () => void;
-  onSave: (p: Profile) => void;
+  onSave: (p: Profile, controlBoth: boolean) => void;
   onCancel?: () => void;
 }) {
   const [name, setName] = useState(initial.name);
   const [avatar, setAvatar] = useState(initial.avatar);
+  const [both, setBoth] = useState(controlBoth);
   const final = cleanName(name) || d.you;
+  const title = mode === 'edit' ? d.editPlayer : mode === 'newgame' ? d.newGame : d.welcome;
 
   return (
     <div className="modal" onClick={onCancel}>
@@ -29,10 +37,10 @@ export function ProfileDialog({
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
-          onSave({ name: final, avatar });
+          onSave({ name: final, avatar }, both);
         }}
       >
-        <h2>{onCancel ? d.editPlayer : d.welcome}</h2>
+        <h2>{title}</h2>
 
         <label className="field">
           <span>{d.yourName}</span>
@@ -50,7 +58,7 @@ export function ProfileDialog({
           </div>
         </div>
 
-        {opponents && (
+        {mode !== 'edit' && opponents && (
           <div className="field">
             <span>{d.opponents}</span>
             <div className="opps">
@@ -68,9 +76,19 @@ export function ProfileDialog({
           </div>
         )}
 
+        {mode !== 'edit' && (
+          <label className="field toggle-field">
+            <span className="tf-text">
+              <b>{d.controlBoth}</b>
+              <small>{d.controlBothHint}</small>
+            </span>
+            <input type="checkbox" checked={both} onChange={(e) => setBoth(e.target.checked)} />
+          </label>
+        )}
+
         <div className="actions">
           <button type="submit" className="primary">
-            {onCancel ? d.save : d.startGame}
+            {mode === 'edit' ? d.save : d.startGame}
           </button>
           {onCancel && (
             <button type="button" onClick={onCancel}>
