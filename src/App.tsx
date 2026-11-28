@@ -8,6 +8,8 @@ import { applyAction, controller, firstDefender, newGame, type Action, type Game
 import { legalPlays } from './engine/tricks';
 import { CardBacks, CardView, ContractGrid, HandView, contractLabel, trumpSymbol } from './ui/components';
 import { getDict, type Lang } from './ui/i18n';
+import { ProfileDialog } from './ui/ProfileDialog';
+import { randomOpponents, type Opponent, type Profile } from './ui/players';
 
 const HUMAN = 0;
 const SAVE_KEY = 'prefa-save-v1';
@@ -26,6 +28,7 @@ interface Saved {
   game: GameState;
   status: string[];
   history: HistoryEntry[];
+  opponents?: [Opponent, Opponent];
 }
 
 function loadSaved(): Saved | null {
@@ -42,7 +45,15 @@ function loadSaved(): Saved | null {
 // seat -> screen position (clockwise from the bottom)
 const POS = ['bottom', 'left', 'right'] as const;
 
-const AVATAR = ['🧑', '🦊', '🐻'];
+const PROFILE_KEY = 'prefa-profile';
+function loadProfile(): Profile | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+    return v && typeof v.name === 'string' && typeof v.avatar === 'string' ? v : null;
+  } catch {
+    return null;
+  }
+}
 
 interface Settings {
   showOpen: boolean;
@@ -96,12 +107,16 @@ export default function App() {
   const [finalContract, setFinalContract] = useState<Contract | null>(null);
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [showSettings, setShowSettings] = useState(false);
+  const [profile, setProfile] = useState<Profile | null>(loadProfile);
+  const [opponents, setOpponents] = useState<[Opponent, Opponent]>(() => saved?.opponents ?? randomOpponents());
+  const [showProfile, setShowProfile] = useState(false);
   const [locked, setLocked] = useState(false);
   const d = getDict(lang);
   const h = game.hand;
   const who = actor(game, settings.controlBoth);
 
-  const name = (s: number) => (s === HUMAN ? d.you : `${d.bot} ${s + 1}`);
+  const name = (s: number) => (s === HUMAN ? (profile?.name ?? d.you) : opponents[s - 1].name);
+  const avatarOf = (s: number) => (s === HUMAN ? (profile?.avatar ?? '🧑') : opponents[s - 1].avatar);
 
   function dispatch(a: Action) {
     const g = game;
@@ -136,26 +151,27 @@ export default function App() {
     setGame(newGame());
     setStatus(['', '', '']);
     setHistory([]);
+    setOpponents(randomOpponents());
     setPicked([]);
     setFinalContract(null);
   }
 
   // ---- AI driver ----
   useEffect(() => {
-    if (game.phase === 'handOver' || game.phase === 'gameOver' || who === HUMAN || who < 0) return;
+    if (!profile || game.phase === 'handOver' || game.phase === 'gameOver' || who === HUMAN || who < 0) return;
     const justFinishedTrick = game.phase === 'play' && h.trick.length === 0 && h.trickNo > 0;
     const delay = justFinishedTrick ? 1400 : 700;
     const t = setTimeout(() => dispatch(chooseAction(game, level)), delay);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game, level]);
+  }, [game, level, profile]);
 
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as { __game: GameState }).__game = game;
   }, [game]);
   useEffect(() => {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ game, status, history } satisfies Saved));
-  }, [game, status, history]);
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ game, status, history, opponents } satisfies Saved));
+  }, [game, status, history, opponents]);
   useEffect(() => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)), [settings]);
   useEffect(() => localStorage.setItem('prefa-lang', lang), [lang]);
   useEffect(() => localStorage.setItem('prefa-level', level), [level]);
@@ -203,7 +219,7 @@ export default function App() {
     return (
       <div key={s} className={`seat ${POS[s]} ${isTurn ? 'turn' : ''}`}>
         <div className={`plate ${winner === s ? 'pulse' : ''}`} key={winner === s ? `w${h.trickNo}` : 'p'}>
-          <span className="avatar">{AVATAR[s]}</span>
+          <span className="avatar">{avatarOf(s)}</span>
           <div className="who">
             <strong>{name(s)}</strong>
             {h.dealer === s && <span className="tag">D</span>}
@@ -305,6 +321,16 @@ export default function App() {
               </span>
               <input type="checkbox" checked={settings.controlBoth} onChange={(e) => setSettings({ ...settings, controlBoth: e.target.checked })} />
             </label>
+            <div className="row">
+              <button
+                onClick={() => {
+                  setShowProfile(true);
+                  setShowSettings(false);
+                }}
+              >
+                {profile?.avatar ?? '🧑'} {d.editPlayer}
+              </button>
+            </div>
             <div className="row">
               <button onClick={resetGame}>{d.newGame}</button>
               <button onClick={() => setShowSettings(false)}>{d.close}</button>
@@ -440,6 +466,31 @@ export default function App() {
             </table>
           )}
         </section>
+      )}
+
+      {!profile && (
+        <ProfileDialog
+          d={d}
+          initial={{ name: '', avatar: '🧑' }}
+          opponents={opponents}
+          onReroll={() => setOpponents(randomOpponents())}
+          onSave={(p) => {
+            localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
+            setProfile(p);
+          }}
+        />
+      )}
+      {profile && showProfile && (
+        <ProfileDialog
+          d={d}
+          initial={profile}
+          onCancel={() => setShowProfile(false)}
+          onSave={(p) => {
+            localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
+            setProfile(p);
+            setShowProfile(false);
+          }}
+        />
       )}
 
       {showRules && (
