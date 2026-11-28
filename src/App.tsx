@@ -1,0 +1,473 @@
+import { useEffect, useMemo, useState } from 'react';
+import { chooseAction, type Level } from './ai';
+import { visibleSeats } from './ai/sample';
+import type { Card } from './engine/cards';
+import { sameCard } from './engine/cards';
+import { contractRank, defenderQuotas, type Contract } from './engine/contracts';
+import { applyAction, controller, firstDefender, newGame, type Action, type GameState } from './engine/game';
+import { legalPlays } from './engine/tricks';
+import { CardBacks, CardView, ContractGrid, HandView, contractLabel, trumpSymbol } from './ui/components';
+import { getDict, type Lang } from './ui/i18n';
+
+const HUMAN = 0;
+const SAVE_KEY = 'prefa-save-v1';
+
+interface HistoryEntry {
+  no: number;
+  buyer: number | null;
+  contract: Contract | null;
+  outcome: string; // 'made' | 'down' | 'solo down' | 'defenders passed' | 'allpass'
+  tricks: number[];
+  kasa: number[];
+  pts: number[];
+}
+
+interface Saved {
+  game: GameState;
+  status: string[];
+  history: HistoryEntry[];
+}
+
+function loadSaved(): Saved | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Saved;
+    if (!v.game?.hand?.hands || v.game.hand.hands.length !== 3) return null;
+    return v;
+  } catch {
+    return null;
+  }
+}
+// seat -> screen position (clockwise from the bottom)
+const POS = ['bottom', 'left', 'right'] as const;
+
+const AVATAR = ['🧑', '🦊', '🐻'];
+
+interface Settings {
+  showOpen: boolean;
+  controlBoth: boolean;
+}
+const SETTINGS_KEY = 'prefa-settings';
+function loadSettings(): Settings {
+  try {
+    return { showOpen: false, controlBoth: false, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+  } catch {
+    return { showOpen: false, controlBoth: false };
+  }
+}
+
+/** Defender seat the human also plays when "I play both defenders" is on (else null). */
+function partnerSeat(g: GameState, controlBoth: boolean): number | null {
+  const h = g.hand;
+  if (!controlBoth || h.buyer === null || h.buyer === HUMAN || h.allPass) return null;
+  if (g.phase !== 'play' || !h.defence[HUMAN]) return null;
+  const other = [0, 1, 2].find((p) => p !== h.buyer && p !== HUMAN)!;
+  return h.defence[other] ? other : null;
+}
+
+function actor(g: GameState, controlBoth: boolean): number {
+  switch (g.phase) {
+    case 'bidding':
+    case 'defence':
+      return g.hand.turn;
+    case 'discard':
+      return g.hand.buyer!;
+    case 'play': {
+      const partner = partnerSeat(g, controlBoth);
+      if (partner !== null && g.hand.turn === partner) return HUMAN;
+      return controller(g);
+    }
+    default:
+      return -1;
+  }
+}
+
+export default function App() {
+  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('prefa-lang') as Lang) || 'el');
+  const [level, setLevel] = useState<Level>(() => (localStorage.getItem('prefa-level') as Level) || 'medium');
+  const [saved] = useState(loadSaved);
+  const [game, setGame] = useState<GameState>(() => saved?.game ?? newGame());
+  const [status, setStatus] = useState<string[]>(saved?.status ?? ['', '', '']);
+  const [history, setHistory] = useState<HistoryEntry[]>(saved?.history ?? []);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showRules, setShowRules] = useState(false);
+  const [picked, setPicked] = useState<Card[]>([]);
+  const [finalContract, setFinalContract] = useState<Contract | null>(null);
+  const [settings, setSettings] = useState<Settings>(loadSettings);
+  const [showSettings, setShowSettings] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const d = getDict(lang);
+  const h = game.hand;
+  const who = actor(game, settings.controlBoth);
+
+  const name = (s: number) => (s === HUMAN ? d.you : `${d.bot} ${s + 1}`);
+
+  function dispatch(a: Action) {
+    const g = game;
+    if (a.type === 'bid') setStatus((st) => st.map((x, i) => (i === g.hand.turn ? `${d.bid} ${contractLabel(a.contract, d)}` : x)));
+    else if (a.type === 'pass' && g.phase === 'bidding') setStatus((st) => st.map((x, i) => (i === g.hand.turn ? d.pass : x)));
+    else if (a.type === 'defend') setStatus((st) => st.map((x, i) => (i === g.hand.turn ? (a.play ? d.defenderPlays : d.defenderPasses) : x)));
+    else if (a.type === 'nextHand') setStatus(['', '', '']);
+    if (a.type === 'discard') {
+      setPicked([]);
+      setFinalContract(null);
+    }
+    const ng = applyAction(g, a);
+    if ((ng.phase === 'handOver' || ng.phase === 'gameOver') && g.phase !== 'handOver' && g.phase !== 'gameOver') {
+      const hh = ng.hand;
+      setHistory((hs) => [
+        ...hs,
+        {
+          no: ng.handNo,
+          buyer: hh.allPass ? null : hh.buyer,
+          contract: hh.allPass ? null : hh.contract,
+          outcome: hh.allPass ? 'allpass' : ng.message.replace('Buyer ', ''),
+          tricks: hh.tricksWon.slice(),
+          kasa: ng.ledger.kasa.slice(),
+          pts: ng.ledger.pts.slice(),
+        },
+      ]);
+    }
+    setGame(ng);
+  }
+
+  function resetGame() {
+    setGame(newGame());
+    setStatus(['', '', '']);
+    setHistory([]);
+    setPicked([]);
+    setFinalContract(null);
+  }
+
+  // ---- AI driver ----
+  useEffect(() => {
+    if (game.phase === 'handOver' || game.phase === 'gameOver' || who === HUMAN || who < 0) return;
+    const justFinishedTrick = game.phase === 'play' && h.trick.length === 0 && h.trickNo > 0;
+    const delay = justFinishedTrick ? 1400 : 700;
+    const t = setTimeout(() => dispatch(chooseAction(game, level)), delay);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game, level]);
+
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __game: GameState }).__game = game;
+  }, [game]);
+  useEffect(() => {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ game, status, history } satisfies Saved));
+  }, [game, status, history]);
+  useEffect(() => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)), [settings]);
+  useEffect(() => localStorage.setItem('prefa-lang', lang), [lang]);
+  useEffect(() => localStorage.setItem('prefa-level', level), [level]);
+
+  // briefly lock the board after a trick so the win animation can play
+  useEffect(() => {
+    if (!h.lastTrick || h.trick.length !== 0 || h.trickNo === 0) {
+      setLocked(false);
+      return;
+    }
+    setLocked(true);
+    const t = setTimeout(() => setLocked(false), 1300);
+    return () => clearTimeout(t);
+  }, [h.lastTrick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const partner = partnerSeat(game, settings.controlBoth);
+  const visible = useMemo(() => {
+    const v = new Set(visibleSeats(game, HUMAN));
+    if (partner !== null) v.add(partner);
+    if (settings.showOpen) [0, 1, 2].forEach((p) => v.add(p));
+    return [...v];
+  }, [game, partner, settings.showOpen]);
+  const buyer = h.buyer;
+  const trickToShow = h.trick.length ? h.trick : h.trickNo > 0 ? (h.lastTrick?.cards ?? []) : [];
+  const trickSeats = h.trick.length ? h.trickSeats : h.trickNo > 0 ? (h.lastTrick?.seats ?? []) : [];
+  const stale = h.trick.length === 0;
+
+  const myTurn = who === HUMAN;
+  const legalNow: Card[] | undefined =
+    game.phase === 'play' && myTurn ? legalPlays(h.hands[h.turn], h.trick, h.contract!.trump) : undefined;
+
+  function togglePick(c: Card) {
+    setPicked((p) => (p.some((x) => sameCard(x, c)) ? p.filter((x) => !sameCard(x, c)) : p.length < 2 ? [...p, c] : p));
+  }
+
+  const lonePlayer =
+    game.phase === 'play' && buyer !== null && !h.allPass && [0, 1, 2].filter((p) => p !== buyer && h.defence[p]).length === 1;
+
+  const seatView = (s: number) => {
+    const showFaces = visible.includes(s);
+    const isTurn = who >= 0 && h.turn === s && game.phase !== 'handOver' && game.phase !== 'gameOver';
+    const cards = h.hands[s];
+    const clickPlay = game.phase === 'play' && myTurn && h.turn === s && !locked;
+    const winner = stale && h.trickNo > 0 ? h.lastTrick?.winner : undefined;
+    return (
+      <div key={s} className={`seat ${POS[s]} ${isTurn ? 'turn' : ''}`}>
+        <div className={`plate ${winner === s ? 'pulse' : ''}`} key={winner === s ? `w${h.trickNo}` : 'p'}>
+          <span className="avatar">{AVATAR[s]}</span>
+          <div className="who">
+            <strong>{name(s)}</strong>
+            {h.dealer === s && <span className="tag">D</span>}
+            {buyer === s && <span className="tag buyer">{d.buyer}</span>}
+            {status[s] && game.phase !== 'play' && <span className="tag status">{status[s]}</span>}
+            {partner === s && <span className="tag partner">{d.partnerHand}</span>}
+          </div>
+          {winner === s && <span className="plus">+1</span>}
+          <div className="nums">
+            {d.kasa}: <b>{game.ledger.kasa[s]}</b> · {d.kapikia}: <b>{game.ledger.pts[s]}</b>
+          </div>
+          {(game.phase === 'play' || game.phase === 'handOver') && !h.allPass && buyer !== null && (
+            <div className="nums">
+              {d.tricksWon}: <b>{h.tricksWon[s]}</b>
+            </div>
+          )}
+          {h.allPass && game.phase !== 'bidding' && (
+            <div className="nums">
+              {d.tricksWon}: <b>{h.tricksWon[s]}</b>
+            </div>
+          )}
+        </div>
+        {showFaces || s === HUMAN ? (
+          <HandView
+            dealKey={game.handNo}
+            cards={game.phase === 'discard' && s === buyer && myTurn ? h.hands[s] : cards}
+            legal={clickPlay ? legalNow : undefined}
+            selected={game.phase === 'discard' && s === HUMAN ? picked : undefined}
+            onPick={
+              game.phase === 'discard' && s === HUMAN && myTurn
+                ? togglePick
+                : clickPlay
+                  ? (c) => dispatch({ type: 'play', card: c })
+                  : undefined
+            }
+            small={s !== HUMAN}
+          />
+        ) : (
+          <CardBacks count={cards.length} />
+        )}
+      </div>
+    );
+  };
+
+  const result = game.phase === 'handOver' || game.phase === 'gameOver' ? describeResult(game, d, name) : null;
+
+  return (
+    <div className="app">
+      <header>
+        <h1>
+          <span className="logo">♠</span> {d.title}
+        </h1>
+        <div className="info">
+          <span className="chip">
+            {d.handNo} {game.handNo}
+          </span>
+          {h.contract && buyer !== null && game.phase !== 'discard' && (
+            <span className="chip gold">
+              {d.contract}: <b>{contractLabel(h.contract, d)}</b> · {name(buyer)}
+            </span>
+          )}
+          {h.allPass && game.phase === 'play' && <span className="chip">{d.allPass}</span>}
+        </div>
+        <div className="controls">
+          <button onClick={() => setShowHistory((v) => !v)}>{d.history}</button>
+          <button onClick={() => setShowRules(true)}>{d.rules}</button>
+          <button onClick={() => setShowSettings((v) => !v)} aria-label={d.settings}>
+            ⚙ {d.settings}
+          </button>
+        </div>
+        {showSettings && (
+          <div className="settings">
+            <label className="row">
+              <span>{d.level}</span>
+              <select value={level} onChange={(e) => setLevel(e.target.value as Level)}>
+                <option value="easy">{d.easy}</option>
+                <option value="medium">{d.medium}</option>
+                <option value="hard">{d.hard}</option>
+              </select>
+            </label>
+            <label className="row">
+              <span>Language / Γλώσσα</span>
+              <select value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+                <option value="el">Ελληνικά</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <label className="row toggle">
+              <span>
+                {d.showOpen}
+                <small>{d.showOpenHint}</small>
+              </span>
+              <input type="checkbox" checked={settings.showOpen} onChange={(e) => setSettings({ ...settings, showOpen: e.target.checked })} />
+            </label>
+            <label className="row toggle">
+              <span>
+                {d.controlBoth}
+                <small>{d.controlBothHint}</small>
+              </span>
+              <input type="checkbox" checked={settings.controlBoth} onChange={(e) => setSettings({ ...settings, controlBoth: e.target.checked })} />
+            </label>
+            <div className="row">
+              <button onClick={resetGame}>{d.newGame}</button>
+              <button onClick={() => setShowSettings(false)}>{d.close}</button>
+            </div>
+          </div>
+        )}
+      </header>
+
+      <main className="table">
+        {[1, 2, 0].map(seatView)}
+        <div className="center">
+          <div className="trick">
+            {trickToShow.map((c, i) => {
+              const isWin = stale && h.lastTrick?.winner === trickSeats[i];
+              return (
+                <div
+                  key={`${h.trickNo}-${i}`}
+                  className={`played ${POS[trickSeats[i]]} ${stale ? `sweep to-${POS[h.lastTrick?.winner ?? 0]}` : ''}`}
+                >
+                  <CardView card={c} win={isWin} />
+                </div>
+              );
+            })}
+          </div>
+          {lonePlayer && <div className="note">{d.openHand}</div>}
+          {who >= 0 && !myTurn && game.phase !== 'handOver' && (
+            <div className="note">
+              {name(who)} {d.waiting}
+            </div>
+          )}
+        </div>
+      </main>
+
+      <section className="panel">
+        {game.phase === 'bidding' && myTurn && (
+          <>
+            <h3>{d.yourBid}</h3>
+            <p className="hint">{d.gridHint}</p>
+            <ContractGrid d={d} minRank={h.high ? contractRank(h.high) + 1 : 0} onPick={(c) => dispatch({ type: 'bid', contract: c })} />
+            <button className="primary" onClick={() => dispatch({ type: 'pass' })}>
+              {d.pass}
+            </button>
+          </>
+        )}
+        {game.phase === 'discard' && myTurn && (
+          <>
+            <p>{d.discardPrompt}</p>
+            <p className="hint">{d.gridHint}</p>
+            <ContractGrid
+              d={d}
+              minRank={contractRank(h.contract!)}
+              selected={finalContract ?? h.contract}
+              onPick={setFinalContract}
+            />
+            <button
+              className="primary"
+              disabled={picked.length !== 2}
+              onClick={() => dispatch({ type: 'discard', cards: [picked[0], picked[1]], contract: finalContract ?? h.contract! })}
+            >
+              {d.confirm}: {contractLabel(finalContract ?? h.contract!, d)}
+            </button>
+          </>
+        )}
+        {game.phase === 'defence' && myTurn && buyer !== null && (
+          <>
+            <p>
+              {d.defendPrompt} {d.contract} {contractLabel(h.contract!, d)} ({name(buyer)}).{' '}
+              {d.quota}: {defenderQuotas(h.contract!.tricks)[h.turn === firstDefender(buyer) ? 0 : 1]}
+            </p>
+            <button className="primary" onClick={() => dispatch({ type: 'defend', play: true })}>
+              {d.play}
+            </button>
+            <button onClick={() => dispatch({ type: 'defend', play: false })}>{d.pass}</button>
+          </>
+        )}
+        {game.phase === 'play' && myTurn && <p>{d.playCard}</p>}
+        {result && (
+          <>
+            <h3>{game.phase === 'gameOver' ? d.gameOver : d.handOver}</h3>
+            <p>{result}</p>
+            {game.phase === 'gameOver' && (
+              <p>
+                <b>{d.finalScore}:</b>{' '}
+                {[0, 1, 2]
+                  .slice()
+                  .sort((a, b) => game.ledger.pts[b] - game.ledger.pts[a])
+                  .map((p, i) => `${i === 0 ? '🏆 ' : ''}${name(p)} ${game.ledger.pts[p] > 0 ? '+' : ''}${game.ledger.pts[p]}`)
+                  .join(' · ')}
+              </p>
+            )}
+            {game.phase === 'handOver' ? (
+              <button className="primary" onClick={() => dispatch({ type: 'nextHand' })}>
+                {d.nextHand}
+              </button>
+            ) : (
+              <button className="primary" onClick={resetGame}>
+                {d.newGame}
+              </button>
+            )}
+          </>
+        )}
+      </section>
+
+      {showHistory && (
+        <section className="panel history">
+          <h3>{d.history}</h3>
+          {history.length === 0 ? (
+            <p>—</p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>{d.contract}</th>
+                  <th>{d.result}</th>
+                  <th>{d.tricksWon}</th>
+                  <th>{d.kasa}</th>
+                  <th>{d.kapikia}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.slice().reverse().map((e) => (
+                  <tr key={e.no}>
+                    <td>{e.no}</td>
+                    <td>{e.contract && e.buyer !== null ? `${contractLabel(e.contract, d)} (${name(e.buyer)})` : d.allPassResult}</td>
+                    <td>{outcomeWord(e.outcome, d)}</td>
+                    <td>{e.tricks.join(' / ')}</td>
+                    <td>{e.kasa.join(' / ')}</td>
+                    <td>{e.pts.join(' / ')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+
+      {showRules && (
+        <div className="modal" onClick={() => setShowRules(false)}>
+          <div className="modal-body" onClick={(e) => e.stopPropagation()}>
+            <h2>{d.rules}</h2>
+            <ul>{d.rulesText.map((t) => <li key={t}>{t}</li>)}</ul>
+            <p className="suits">
+              {(['C', 'S', 'D', 'H', 'N'] as const).map((t) => `${trumpSymbol(t, d)} ${d.suits[t]}`).join('  ·  ')}
+            </p>
+            <button onClick={() => setShowRules(false)}>{d.closeRules}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function outcomeWord(key: string, d: ReturnType<typeof getDict>): string {
+  return key === 'made' ? d.made : key === 'solo down' ? d.solo : key === 'down' ? d.down : key === 'allpass' ? d.allPassResult : d.defendersPassed;
+}
+
+function describeResult(g: GameState, d: ReturnType<typeof getDict>, name: (s: number) => string): string {
+  const h = g.hand;
+  const tricks = h.tricksWon.map((t, i) => `${name(i)}: ${t}`).join(', ');
+  if (h.allPass) return `${d.allPassResult} — ${tricks}`;
+  const key = g.message.replace('Buyer ', '');
+  const word =
+    key === 'made' ? d.made : key === 'solo down' ? d.solo : key === 'down' ? d.down : d.defendersPassed;
+  return `${name(h.buyer!)} ${contractLabel(h.contract!, d)}: ${word}. ${key === 'defenders passed' ? '' : tricks}`;
+}
