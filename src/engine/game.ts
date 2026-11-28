@@ -90,15 +90,21 @@ export function newGame(config: ScoreConfig = DEFAULT_SCORE_CONFIG, rng: () => n
   };
 }
 
-/** The seat that makes decisions for `hand.turn` (a lone defender controls the passer's open hand). */
-export function controller(s: GameState): number {
-  const h = s.hand;
-  if (s.phase === 'play' && h.buyer !== null) {
-    const defenders = [0, 1, 2].filter((p) => p !== h.buyer);
-    const active = defenders.filter((d) => h.defence[d]);
-    if (active.length === 1 && defenders.includes(h.turn)) return active[0];
-  }
-  return h.turn;
+/** The seat that makes decisions for `hand.turn`. */
+export const controller = (s: GameState): number => s.hand.turn;
+
+/** Seats that play cards this hand: everyone in an all-pass, else the buyer plus defenders who said "play". */
+export function activeSeats(h: Hand): number[] {
+  if (h.allPass || h.buyer === null) return [0, 1, 2];
+  return [0, 1, 2].filter((p) => p === h.buyer || h.defence[p] === true);
+}
+
+/** Next seat after `from` that is still in play (a passing defender's cards stay out of the hand). */
+function nextActive(h: Hand, from: number): number {
+  const act = activeSeats(h);
+  let t = next(from);
+  while (!act.includes(t)) t = next(t);
+  return t;
 }
 
 export const firstDefender = (buyer: number) => next(buyer);
@@ -131,8 +137,8 @@ export function legalActions(s: GameState): Action[] {
 }
 
 function startPlay(s: GameState, h: Hand): GameState {
-  // buyer leads? Greek: player to dealer's right leads trick 1 -> eldest hand.
-  return { ...s, phase: 'play', hand: { ...h, turn: next(h.dealer) } };
+  // eldest hand (player after the dealer) leads trick 1; skip a defender who passed
+  return { ...s, phase: 'play', hand: { ...h, turn: nextActive(h, h.dealer) } };
 }
 
 function finishBidding(s: GameState, h: Hand): GameState {
@@ -243,8 +249,8 @@ function playCard(s: GameState, card: Card): GameState {
   const trick = [...h.trick, card];
   const trickSeats = [...h.trickSeats, h.turn];
   const log = [...h.log, { seat: h.turn, card, led: h.trick.length ? h.trick[0].suit : null }];
-  if (trick.length < 3) {
-    return { ...s, hand: { ...h, hands, trick, trickSeats, log, turn: next(h.turn) } };
+  if (trick.length < activeSeats(h).length) {
+    return { ...s, hand: { ...h, hands, trick, trickSeats, log, turn: nextActive(h, h.turn) } };
   }
   const w = trickSeats[trickWinner(trick, h.contract!.trump)];
   const tricksWon = h.tricksWon.slice();

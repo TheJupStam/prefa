@@ -29,7 +29,7 @@ where sources are silent or conflict.
   First defender has the larger quota.
 - Both pass: buyer scores contract (kasa − value), no payments, no play.
 - One defender plays alone: he must take the whole combined quota (sum) – other defender's cards stay hidden.
-- Implemented: a lone playing defender also plays the passer's hand, which is exposed (open hand, "στο φως") – our assumption.
+- A defender who passes takes no further part: his cards stay out of play, and the playing defender faces the buyer alone (tricks of 2 cards).
 - All-pass hands are led by the player to the dealer's right; the winning bid holder leads nothing special (eldest leads trick 1 in every hand).
 
 ## Trick play

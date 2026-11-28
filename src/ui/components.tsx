@@ -54,9 +54,9 @@ export function CardView({
   );
 }
 
-export function CardBacks({ count }: { count: number }) {
+export function CardBacks({ count, out }: { count: number; out?: boolean }) {
   return (
-    <div className="backs">
+    <div className={`backs${out ? ' out' : ''}`}>
       {Array.from({ length: count }, (_, i) => (
         <span key={i} className="card back small" style={{ ['--i' as string]: i }}>
           <img src={backUrl} alt="" draggable={false} />

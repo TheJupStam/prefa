@@ -1,6 +1,6 @@
 import { sameCard, type Card } from '../engine/cards';
 import type { Trump } from '../engine/contracts';
-import type { GameState } from '../engine/game';
+import { activeSeats, type GameState } from '../engine/game';
 import { legalPlays, trickWinner } from '../engine/tricks';
 
 const lowest = (cs: Card[], trump: Trump): Card =>
@@ -53,7 +53,7 @@ export function heuristicPlay(s: GameState): Card {
   const winSeat = h.trickSeats[winIdx];
   const beats = (c: Card) => strength(c, trump) > strength(winCard, trump) && (c.suit === winCard.suit || (trump !== 'N' && c.suit === trump));
   const winners = legal.filter(beats);
-  const last = h.trick.length === 2;
+  const last = h.trick.length === activeSeats(h).length - 1;
 
   if (avoid) {
     const losers = legal.filter((c) => !beats(c));

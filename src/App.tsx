@@ -223,6 +223,7 @@ export default function App() {
   const passerName = passerSeat === undefined ? '' : name(passerSeat);
   const lonePlayer =
     game.phase === 'play' && buyer !== null && !h.allPass && [0, 1, 2].filter((p) => p !== buyer && h.defence[p]).length === 1;
+  const isOut = (s: number) => game.phase === 'play' && buyer !== null && !h.allPass && h.defence[s] === false;
 
   const seatView = (s: number) => {
     const showFaces = visible.includes(s);
@@ -256,11 +257,13 @@ export default function App() {
             </div>
           )}
         </div>
-        {showFaces || s === HUMAN ? (
+        {isOut(s) && s !== HUMAN ? (
+          <CardBacks count={cards.length} out />
+        ) : showFaces || s === HUMAN ? (
           <HandView
             dealKey={game.handNo}
             cards={game.phase === 'discard' && s === buyer && myTurn ? h.hands[s] : cards}
-            legal={clickPlay ? legalNow : undefined}
+            legal={isOut(s) ? [] : clickPlay ? legalNow : undefined}
             selected={game.phase === 'discard' && s === HUMAN ? picked : undefined}
             onPick={
               game.phase === 'discard' && s === HUMAN && myTurn

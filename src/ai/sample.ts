@@ -1,16 +1,9 @@
 import { newDeck, shuffle, sortHand, cardId, SUITS, type Card, type Suit } from '../engine/cards';
-import type { GameState, Hand } from '../engine/game';
+import { activeSeats, type GameState, type Hand } from '../engine/game';
 
 /** Seats whose hands the decision-maker can see (own + the passing defender's exposed hand). */
-export function visibleSeats(s: GameState, viewer: number): number[] {
-  const h = s.hand;
-  const seats = new Set<number>([viewer]);
-  if ((s.phase === 'play') && h.buyer !== null && !h.allPass) {
-    const defs = [0, 1, 2].filter((p) => p !== h.buyer);
-    const active = defs.filter((d) => h.defence[d]);
-    if (active.length === 1) defs.forEach((d) => seats.add(d)); // open hand: everyone sees both defender hands
-  }
-  return [...seats];
+export function visibleSeats(_s: GameState, viewer: number): number[] {
+  return [viewer];
 }
 
 /**
@@ -21,7 +14,7 @@ export function determinize(s: GameState, viewer: number, rng: () => number): Ga
   const h = s.hand;
   const trump = h.contract?.trump ?? 'N';
   const known = visibleSeats(s, viewer);
-  const unknownSeats = [0, 1, 2].filter((p) => !known.includes(p));
+  const unknownSeats = activeSeats(h).filter((p) => !known.includes(p)); // a passing defender's cards are out of play
   if (unknownSeats.length === 0) return s;
 
   const seen = new Set<string>();

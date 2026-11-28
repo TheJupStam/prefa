@@ -70,6 +70,18 @@ function playRandomHands(seed: number, hands: number): GameState {
         : acts[Math.floor(rng() * acts.length)];
     expect([0, 1, 2]).toContain(controller(s));
     s = applyAction(s, pick);
+    // a defender who passed stays out of play: cards untouched, no tricks, trick never has 3 cards
+    const h = s.hand;
+    if (s.phase === 'play' && h.buyer !== null && !h.allPass) {
+      for (const p of [0, 1, 2]) {
+        if (p !== h.buyer && h.defence[p] === false) {
+          expect(h.hands[p].length).toBe(10);
+          expect(h.tricksWon[p]).toBe(0);
+          expect(h.trick.length).toBeLessThanOrEqual(1);
+          expect(h.turn).not.toBe(p);
+        }
+      }
+    }
   }
   return s;
 }
