@@ -286,5 +286,5 @@ header .logo {
 .table:has(.decl:not(:empty)) { min-height: 0; grid-template-rows: auto auto auto; }
 .center:has(.decl:not(:empty)) { min-height: 0; }
 .center:has(.decl:not(:empty)) .trick { display: none; }
-.decl { margin-top: -110px; }
-@media (max-width: 640px) { .decl { margin-top: -70px; } }
+.decl { margin-top: calc(var(--cws) * -1.4); } /* overlaps the opponents' card backs (1.5 x cws tall), not their name plates */
+
