@@ -455,6 +455,34 @@ export default function App() {
             </div>
           )}
         </div>
+        {result && (
+          <div className="result-wrap">
+            <div className="result-card">
+            <h3>{game.phase === 'gameOver' ? d.gameOver : d.handOver}</h3>
+            <p>{result}</p>
+            {recap && <Recap />}
+            {game.phase === 'gameOver' && (
+              <p>
+                <b>{d.finalScore}:</b>{' '}
+                {[0, 1, 2]
+                  .slice()
+                  .sort((a, b) => game.ledger.pts[b] - game.ledger.pts[a])
+                  .map((p, i) => `${i === 0 ? '🏆 ' : ''}${name(p)} ${game.ledger.pts[p] > 0 ? '+' : ''}${game.ledger.pts[p]}`)
+                  .join(' · ')}
+              </p>
+            )}
+            {game.phase === 'handOver' ? (
+              <button className="primary" onClick={() => dispatch({ type: 'nextHand' })}>
+                {d.nextHand}
+              </button>
+            ) : (
+              <button className="primary" onClick={openNewGame}>
+                {d.newGame}
+              </button>
+            )}
+          </div>
+          </div>
+        )}
       </main>
 
       <section className="panel">
@@ -500,32 +528,6 @@ export default function App() {
           </>
         )}
         {game.phase === 'play' && myTurn && <p>{d.playCard}</p>}
-        {result && (
-          <>
-            <h3>{game.phase === 'gameOver' ? d.gameOver : d.handOver}</h3>
-            <p>{result}</p>
-            {recap && <Recap />}
-            {game.phase === 'gameOver' && (
-              <p>
-                <b>{d.finalScore}:</b>{' '}
-                {[0, 1, 2]
-                  .slice()
-                  .sort((a, b) => game.ledger.pts[b] - game.ledger.pts[a])
-                  .map((p, i) => `${i === 0 ? '🏆 ' : ''}${name(p)} ${game.ledger.pts[p] > 0 ? '+' : ''}${game.ledger.pts[p]}`)
-                  .join(' · ')}
-              </p>
-            )}
-            {game.phase === 'handOver' ? (
-              <button className="primary" onClick={() => dispatch({ type: 'nextHand' })}>
-                {d.nextHand}
-              </button>
-            ) : (
-              <button className="primary" onClick={openNewGame}>
-                {d.newGame}
-              </button>
-            )}
-          </>
-        )}
       </section>
 
       {showHistory && (
