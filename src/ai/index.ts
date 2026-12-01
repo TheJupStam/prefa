@@ -229,7 +229,7 @@ function chooseDefend(s: GameState, level: Level, tune: Tune): Action {
     const out = scoreContract(s.ledger, buyer, contract, first, playing, fin.hand.tricksWon);
     sum += utility(s.ledger, out.ledger, me);
   }
-  return { type: 'defend', play: sum / N > (tune.defMargin ?? 30) };
+  return { type: 'defend', play: sum / N > (tune.defMargin ?? 10) };
 }
 
 // ---------- card play (determinised Monte-Carlo) ----------
