@@ -6,7 +6,7 @@ import { sameCard } from './engine/cards';
 import { contractRank, defenderQuotas, type Contract } from './engine/contracts';
 import { applyAction, controller, firstDefender, newGame, type Action, type GameState } from './engine/game';
 import { legalPlays } from './engine/tricks';
-import { CardBacks, CardView, ContractGrid, HandView, contractLabel, trumpSymbol } from './ui/components';
+import { CardBacks, CardView, ContractGrid, HandView, contractLabel, trumpSymbol, type DealFrom } from './ui/components';
 import { getDict, type Lang } from './ui/i18n';
 import { ProfileDialog } from './ui/ProfileDialog';
 import { randomOpponents, type Opponent, type Profile } from './ui/players';
@@ -22,6 +22,9 @@ interface HistoryEntry {
   tricks: number[];
   kasa: number[];
   pts: number[];
+  dk?: number[]; // kasa change this hand (negative = good)
+  dp?: number[]; // kapikia change this hand
+  defence?: (boolean | null)[];
 }
 
 interface Saved {
@@ -142,6 +145,9 @@ export default function App() {
           tricks: hh.tricksWon.slice(),
           kasa: ng.ledger.kasa.slice(),
           pts: ng.ledger.pts.slice(),
+          dk: ng.ledger.kasa.map((k, i) => k - g.ledger.kasa[i]),
+          dp: ng.ledger.pts.map((p, i) => p - g.ledger.pts[i]),
+          defence: hh.defence.slice(),
         },
       ]);
     }
@@ -225,6 +231,19 @@ export default function App() {
     game.phase === 'play' && buyer !== null && !h.allPass && [0, 1, 2].filter((p) => p !== buyer && h.defence[p]).length === 1;
   const isOut = (s: number) => game.phase === 'play' && buyer !== null && !h.allPass && h.defence[s] === false;
 
+  /** Where seat `s`'s cards fly in from: the dealer's seat, dealt clockwise starting after the dealer. */
+  const dealFrom = (s: number): DealFrom => {
+    const dl = h.dealer;
+    const o = (s - dl + 2) % 3;
+    const V: Record<string, [string, string]> = {
+      '0-1': ['22vw', '45vh'], '0-2': ['-22vw', '45vh'],
+      '1-0': ['-30vw', '-45vh'], '1-2': ['-40vw', '0px'],
+      '2-0': ['30vw', '-45vh'], '2-1': ['40vw', '0px'],
+    };
+    const [fx, fy] = s === dl ? ['0px', '-80px'] : V[`${dl}-${s}`];
+    return { fx, fy, o };
+  };
+
   const seatView = (s: number) => {
     const showFaces = visible.includes(s);
     const isTurn = who >= 0 && h.turn === s && game.phase !== 'handOver' && game.phase !== 'gameOver';
@@ -237,7 +256,11 @@ export default function App() {
           <span className="avatar">{avatarOf(s)}</span>
           <div className="who">
             <strong>{name(s)}</strong>
-            {h.dealer === s && <span className="tag">D</span>}
+            {h.dealer === s && (
+              <span key={`dl${game.handNo}`} className="tag dealer">
+                {d.dealer}
+              </span>
+            )}
             {buyer === s && <span className="tag buyer">{d.buyer}</span>}
             {status[s] && game.phase !== 'play' && <span className="tag status">{status[s]}</span>}
             {partner === s && <span className="tag partner">{d.partnerHand}</span>}
@@ -258,10 +281,11 @@ export default function App() {
           )}
         </div>
         {isOut(s) && s !== HUMAN ? (
-          <CardBacks count={cards.length} out />
+          <CardBacks count={cards.length} out deal={dealFrom(s)} />
         ) : showFaces || s === HUMAN ? (
           <HandView
             dealKey={game.handNo}
+            deal={dealFrom(s)}
             cards={game.phase === 'discard' && s === buyer && myTurn ? h.hands[s] : cards}
             legal={isOut(s) ? [] : clickPlay ? legalNow : undefined}
             selected={game.phase === 'discard' && s === HUMAN ? picked : undefined}
@@ -275,9 +299,57 @@ export default function App() {
             small={s !== HUMAN}
           />
         ) : (
-          <CardBacks count={cards.length} />
+          <CardBacks key={game.handNo} count={cards.length} deal={dealFrom(s)} />
         )}
       </div>
+    );
+  };
+
+  const last = history[history.length - 1];
+  const recap = (game.phase === 'handOver' || game.phase === 'gameOver') && last && last.no === game.handNo && last.dk ? last : null;
+  const Recap = () => {
+    if (!recap) return null;
+    const sgn = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+    const cls = (n: number, goodWhenNegative: boolean) => (n === 0 ? '' : (n < 0) === goodWhenNegative ? 'good' : 'bad');
+    const quotas = recap.contract && recap.buyer !== null ? defenderQuotas(recap.contract.tricks) : null;
+    const fd = recap.buyer !== null ? firstDefender(recap.buyer) : -1;
+    const role = (p: number) => {
+      if (recap.buyer === null) return '';
+      if (p === recap.buyer) return d.buyer;
+      return recap.defence?.[p] === false ? d.recapPassed : d.recapDefender;
+    };
+    const target = (p: number) => {
+      if (!recap.contract || recap.buyer === null) return '';
+      if (p === recap.buyer) return String(recap.contract.tricks);
+      if (recap.defence?.[p] === false || !quotas) return '–';
+      const lone = recap.defence?.filter((x, i) => i !== recap.buyer && x === true).length === 1;
+      return String(lone ? quotas[0] + quotas[1] : p === fd ? quotas[0] : quotas[1]);
+    };
+    return (
+      <table className="recap">
+        <thead>
+          <tr>
+            <th />
+            <th>{d.tricksWon}</th>
+            {recap.buyer !== null && <th>{d.recapTarget}</th>}
+            <th>{d.kasa}</th>
+            <th>{d.kapikia}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[0, 1, 2].map((p) => (
+            <tr key={p}>
+              <td>
+                {avatarOf(p)} {name(p)} <small>{role(p)}</small>
+              </td>
+              <td>{recap.tricks[p]}</td>
+              {recap.buyer !== null && <td>{target(p)}</td>}
+              <td className={cls(recap.dk![p], true)}>{recap.dk![p] === 0 ? '–' : sgn(recap.dk![p])}</td>
+              <td className={cls(recap.dp![p], false)}>{recap.dp![p] === 0 ? '–' : sgn(recap.dp![p])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     );
   };
 
@@ -432,6 +504,7 @@ export default function App() {
           <>
             <h3>{game.phase === 'gameOver' ? d.gameOver : d.handOver}</h3>
             <p>{result}</p>
+            {recap && <Recap />}
             {game.phase === 'gameOver' && (
               <p>
                 <b>{d.finalScore}:</b>{' '}

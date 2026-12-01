@@ -54,9 +54,18 @@ export function CardView({
   );
 }
 
-export function CardBacks({ count, out }: { count: number; out?: boolean }) {
+export interface DealFrom {
+  fx: string;
+  fy: string;
+  o: number; // 0 = dealt first
+}
+
+const dealStyle = (deal?: DealFrom) =>
+  deal ? ({ '--fx': deal.fx, '--fy': deal.fy, '--o': deal.o } as CSSProperties) : undefined;
+
+export function CardBacks({ count, out, deal }: { count: number; out?: boolean; deal?: DealFrom }) {
   return (
-    <div className={`backs${out ? ' out' : ''}`}>
+    <div className={`backs${out ? ' out' : ''}`} style={dealStyle(deal)}>
       {Array.from({ length: count }, (_, i) => (
         <span key={i} className="card back small" style={{ ['--i' as string]: i }}>
           <img src={backUrl} alt="" draggable={false} />
@@ -73,6 +82,7 @@ export function HandView({
   onPick,
   small,
   dealKey,
+  deal,
 }: {
   cards: Card[];
   legal?: Card[]; // if given, only these are clickable
@@ -80,11 +90,12 @@ export function HandView({
   onPick?: (c: Card) => void;
   small?: boolean;
   dealKey?: number;
+  deal?: DealFrom;
 }) {
   const sorted = sortHand(cards);
   const mid = (sorted.length - 1) / 2;
   return (
-    <div className="hand" key={dealKey}>
+    <div className="hand" key={dealKey} style={dealStyle(deal)}>
       {sorted.map((c, i) => {
         const ok = !legal || legal.some((l) => sameCard(l, c));
         const off = i - mid;
