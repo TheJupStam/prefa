@@ -107,8 +107,8 @@ header .logo {
   transform: translateY(var(--lift, 0)) rotate(var(--rot, 0deg)); transform-origin: 50% 120%;
   transition: transform .18s ease, filter .18s ease, opacity .18s;
   filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
-  animation: dealIn .55s cubic-bezier(.2, .8, .3, 1) both; animation-delay: calc((var(--i, 0) * 3 + var(--o, 0)) * 38ms);
 }
+.dealing .card { animation: dealIn .55s cubic-bezier(.2, .8, .3, 1) both; animation-delay: calc((var(--i, 0) * 3 + var(--o, 0)) * 38ms); }
 .card.small { width: var(--cws); }
 .card img { width: 100%; height: 100%; display: block; border-radius: 9%; user-select: none; -webkit-user-drag: none; pointer-events: none; }
 .card.clickable { cursor: pointer; }

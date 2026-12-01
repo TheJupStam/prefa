@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { Card, Suit } from '../engine/cards';
 import { sameCard, sortHand } from '../engine/cards';
 import { TRUMP_ORDER, contractRank, contractValue, type Contract, type Trump } from '../engine/contracts';
@@ -63,9 +63,21 @@ export interface DealFrom {
 const dealStyle = (deal?: DealFrom) =>
   deal ? ({ '--fx': deal.fx, '--fy': deal.fy, '--o': deal.o } as CSSProperties) : undefined;
 
+/** True only for the first moments after mount (the deal). Deal animations must not replay when a card's
+ *  position changes later (e.g. after a play or a re-sort), so they are switched off once the deal is over. */
+function useDealing(): boolean {
+  const [dealing, setDealing] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setDealing(false), 2200);
+    return () => clearTimeout(t);
+  }, []);
+  return dealing;
+}
+
 export function CardBacks({ count, out, deal }: { count: number; out?: boolean; deal?: DealFrom }) {
+  const dealing = useDealing();
   return (
-    <div className={`backs${out ? ' out' : ''}`} style={dealStyle(deal)}>
+    <div className={`backs${out ? ' out' : ''}${dealing ? ' dealing' : ''}`} style={dealStyle(deal)}>
       {Array.from({ length: count }, (_, i) => (
         <span key={i} className="card back small" style={{ ['--i' as string]: i }}>
           <img src={backUrl} alt="" draggable={false} />
@@ -75,15 +87,11 @@ export function CardBacks({ count, out, deal }: { count: number; out?: boolean; 
   );
 }
 
-export function HandView({
-  cards,
-  legal,
-  selected,
-  onPick,
-  small,
-  dealKey,
-  deal,
-}: {
+export function HandView(props: HandProps) {
+  return <HandInner key={props.dealKey} {...props} />;
+}
+
+interface HandProps {
   cards: Card[];
   legal?: Card[]; // if given, only these are clickable
   selected?: Card[];
@@ -91,11 +99,21 @@ export function HandView({
   small?: boolean;
   dealKey?: number;
   deal?: DealFrom;
-}) {
+}
+
+function HandInner({
+  cards,
+  legal,
+  selected,
+  onPick,
+  small,
+  deal,
+}: HandProps) {
   const sorted = sortHand(cards);
   const mid = (sorted.length - 1) / 2;
+  const dealing = useDealing();
   return (
-    <div className="hand" key={dealKey} style={dealStyle(deal)}>
+    <div className={`hand${dealing ? ' dealing' : ''}`} style={dealStyle(deal)}>
       {sorted.map((c, i) => {
         const ok = !legal || legal.some((l) => sameCard(l, c));
         const off = i - mid;

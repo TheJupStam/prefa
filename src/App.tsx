@@ -281,7 +281,7 @@ export default function App() {
           )}
         </div>
         {isOut(s) && s !== HUMAN ? (
-          <CardBacks count={cards.length} out deal={dealFrom(s)} />
+          <CardBacks key={game.handNo} count={cards.length} out deal={dealFrom(s)} />
         ) : showFaces || s === HUMAN ? (
           <HandView
             dealKey={game.handNo}
