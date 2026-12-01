@@ -281,3 +281,10 @@ header .logo {
 .decl .grid td button.sel { background: linear-gradient(135deg, var(--gold), var(--gold-2)); color: #1b1300; }
 .decl .grid button.redsuit .bidname { color: #ff9a9a; }
 .decl .grid button.sel.redsuit .bidname { color: #8a1010; }
+
+/* while a declaration is shown: no empty trick area, no stretched rows; pane overlaps the opponents' hands */
+.table:has(.decl:not(:empty)) { min-height: 0; grid-template-rows: auto auto auto; }
+.center:has(.decl:not(:empty)) { min-height: 0; }
+.center:has(.decl:not(:empty)) .trick { display: none; }
+.decl { margin-top: -110px; }
+@media (max-width: 640px) { .decl { margin-top: -70px; } }
