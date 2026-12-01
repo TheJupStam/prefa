@@ -431,6 +431,50 @@ export default function App() {
       <main className="table">
         {[1, 2, 0].map(seatView)}
         <div className="center">
+          <div className="decl">
+        {game.phase === 'bidding' && myTurn && (
+          <>
+            <h3>{d.yourBid}</h3>
+            <p className="hint">{d.gridHint}</p>
+            <ContractGrid d={d} minRank={h.high ? contractRank(h.high) + 1 : 0} onPick={(c) => dispatch({ type: 'bid', contract: c })} />
+            <button className="primary" onClick={() => dispatch({ type: 'pass' })}>
+              {d.pass}
+            </button>
+          </>
+        )}
+        {game.phase === 'discard' && myTurn && (
+          <>
+            <p>{d.discardPrompt}</p>
+            <p className="hint">{d.gridHint}</p>
+            <ContractGrid
+              d={d}
+              minRank={contractRank(h.contract!)}
+              selected={finalContract ?? h.contract}
+              onPick={setFinalContract}
+            />
+            <button
+              className="primary"
+              disabled={picked.length !== 2}
+              onClick={() => dispatch({ type: 'discard', cards: [picked[0], picked[1]], contract: finalContract ?? h.contract! })}
+            >
+              {d.confirm}: {contractLabel(finalContract ?? h.contract!, d)}
+            </button>
+          </>
+        )}
+        {game.phase === 'defence' && myTurn && buyer !== null && (
+          <>
+            <p>
+              {d.defendPrompt} {d.contract} {contractLabel(h.contract!, d)} ({name(buyer)}).{' '}
+              {d.quota}: {defenderQuotas(h.contract!.tricks)[h.turn === firstDefender(buyer) ? 0 : 1]}
+            </p>
+            <button className="primary" onClick={() => dispatch({ type: 'defend', play: true })}>
+              {d.play}
+            </button>
+            <button onClick={() => dispatch({ type: 'defend', play: false })}>{d.pass}</button>
+          </>
+        )}
+        {game.phase === 'play' && myTurn && <p>{d.playCard}</p>}
+          </div>
           <div className="trick">
             {trickToShow.map((c, i) => {
               const isWin = stale && h.lastTrick?.winner === trickSeats[i];
@@ -484,51 +528,6 @@ export default function App() {
           </div>
         )}
       </main>
-
-      <section className="panel">
-        {game.phase === 'bidding' && myTurn && (
-          <>
-            <h3>{d.yourBid}</h3>
-            <p className="hint">{d.gridHint}</p>
-            <ContractGrid d={d} minRank={h.high ? contractRank(h.high) + 1 : 0} onPick={(c) => dispatch({ type: 'bid', contract: c })} />
-            <button className="primary" onClick={() => dispatch({ type: 'pass' })}>
-              {d.pass}
-            </button>
-          </>
-        )}
-        {game.phase === 'discard' && myTurn && (
-          <>
-            <p>{d.discardPrompt}</p>
-            <p className="hint">{d.gridHint}</p>
-            <ContractGrid
-              d={d}
-              minRank={contractRank(h.contract!)}
-              selected={finalContract ?? h.contract}
-              onPick={setFinalContract}
-            />
-            <button
-              className="primary"
-              disabled={picked.length !== 2}
-              onClick={() => dispatch({ type: 'discard', cards: [picked[0], picked[1]], contract: finalContract ?? h.contract! })}
-            >
-              {d.confirm}: {contractLabel(finalContract ?? h.contract!, d)}
-            </button>
-          </>
-        )}
-        {game.phase === 'defence' && myTurn && buyer !== null && (
-          <>
-            <p>
-              {d.defendPrompt} {d.contract} {contractLabel(h.contract!, d)} ({name(buyer)}).{' '}
-              {d.quota}: {defenderQuotas(h.contract!.tricks)[h.turn === firstDefender(buyer) ? 0 : 1]}
-            </p>
-            <button className="primary" onClick={() => dispatch({ type: 'defend', play: true })}>
-              {d.play}
-            </button>
-            <button onClick={() => dispatch({ type: 'defend', play: false })}>{d.pass}</button>
-          </>
-        )}
-        {game.phase === 'play' && myTurn && <p>{d.playCard}</p>}
-      </section>
 
       {showHistory && (
         <section className="panel history">
