@@ -9,6 +9,7 @@ import { legalPlays } from './engine/tricks';
 import { CardBacks, CardView, ContractGrid, HandView, contractLabel, trumpSymbol, type DealFrom } from './ui/components';
 import { getDict, type Lang } from './ui/i18n';
 import { APP_VERSION } from './pwa';
+import { applyTheme, loadTheme, type Theme } from './ui/theme';
 import { ProfileDialog } from './ui/ProfileDialog';
 import { randomOpponents, type Opponent, type Profile } from './ui/players';
 
@@ -99,6 +100,7 @@ function actor(g: GameState, controlBoth: boolean): number {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState<Theme>(loadTheme);
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('prefa-lang') as Lang) || 'el');
   const [level, setLevel] = useState<Level>(() => (localStorage.getItem('prefa-level') as Level) || 'medium');
   const [saved] = useState(loadSaved);
@@ -193,6 +195,7 @@ export default function App() {
   }, [game, status, history, opponents]);
   useEffect(() => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)), [settings]);
   useEffect(() => localStorage.setItem('prefa-lang', lang), [lang]);
+  useEffect(() => applyTheme(theme), [theme]);
   useEffect(() => localStorage.setItem('prefa-level', level), [level]);
 
   // briefly lock the board after a trick so the win animation can play
@@ -417,6 +420,13 @@ export default function App() {
               <select value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
                 <option value="el">Ελληνικά</option>
                 <option value="en">English</option>
+              </select>
+            </label>
+            <label className="row">
+              <span>{d.theme}</span>
+              <select value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
+                <option value="kafeneio">{d.themeKafeneio}</option>
+                <option value="aegean">{d.themeAegean}</option>
               </select>
             </label>
             <label className="row toggle">
