@@ -8,6 +8,7 @@ import { applyAction, controller, firstDefender, newGame, type Action, type Game
 import { legalPlays } from './engine/tricks';
 import { CardBacks, CardView, ContractGrid, HandView, contractLabel, trumpSymbol, type DealFrom } from './ui/components';
 import { getDict, type Lang } from './ui/i18n';
+import { APP_VERSION } from './pwa';
 import { ProfileDialog } from './ui/ProfileDialog';
 import { randomOpponents, type Opponent, type Profile } from './ui/players';
 
@@ -432,6 +433,11 @@ export default function App() {
               </span>
               <input type="checkbox" checked={settings.controlBoth} onChange={(e) => setSettings({ ...settings, controlBoth: e.target.checked })} />
             </label>
+            <div className="row">
+              <small>
+                {d.version}: {APP_VERSION}
+              </small>
+            </div>
             <div className="row">
               <button
                 onClick={() => {
