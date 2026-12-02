@@ -229,6 +229,21 @@ export default function App() {
   const passerName = passerSeat === undefined ? '' : name(passerSeat);
   const lonePlayer =
     game.phase === 'play' && buyer !== null && !h.allPass && [0, 1, 2].filter((p) => p !== buyer && h.defence[p]).length === 1;
+  // Quota shown when asking the human to defend. If the first defender already passed, the human would defend alone
+  // and owes the combined quota (same as the end-of-hand recap target).
+  const defenceQuota = (() => {
+    if (game.phase !== 'defence' || buyer === null || !h.contract) return 0;
+    const q = defenderQuotas(h.contract.tricks);
+    const first = firstDefender(buyer);
+    if (h.turn === first) return q[0];
+    return h.defence[first] === false ? q[0] + q[1] : q[1];
+  })();
+  // human is first to answer: the other defender may still pass, which would raise the human's quota to the combined one
+  const defenceAloneQuota =
+    game.phase === 'defence' && buyer !== null && h.contract && h.turn === firstDefender(buyer)
+      ? defenderQuotas(h.contract.tricks)[0] + defenderQuotas(h.contract.tricks)[1]
+      : null;
+  const showAloneQuota = defenceAloneQuota !== null && defenceAloneQuota !== defenceQuota;
   const isOut = (s: number) => game.phase === 'play' && buyer !== null && !h.allPass && h.defence[s] === false;
 
   /** Where seat `s`'s cards fly in from: the dealer's seat, dealt clockwise starting after the dealer. */
@@ -465,7 +480,8 @@ export default function App() {
           <>
             <p>
               {d.defendPrompt} {d.contract} {contractLabel(h.contract!, d)} ({name(buyer)}).{' '}
-              {d.quota}: {defenderQuotas(h.contract!.tricks)[h.turn === firstDefender(buyer) ? 0 : 1]}
+              {d.quota}: {defenceQuota}
+              {showAloneQuota && ` (${d.quotaAlone.replace('{n}', String(defenceAloneQuota))})`}
             </p>
             <button className="primary" onClick={() => dispatch({ type: 'defend', play: true })}>
               {d.play}
@@ -473,7 +489,6 @@ export default function App() {
             <button onClick={() => dispatch({ type: 'defend', play: false })}>{d.pass}</button>
           </>
         )}
-        {game.phase === 'play' && myTurn && <p>{d.playCard}</p>}
           </div>
           <div className="trick">
             {trickToShow.map((c, i) => {
@@ -493,6 +508,7 @@ export default function App() {
               {d.lonePlay.replace('{name}', passerName)}
             </div>
           )}
+          {game.phase === 'play' && myTurn && <div className="note">{d.playCard}</div>}
           {who >= 0 && !myTurn && game.phase !== 'handOver' && (
             <div className="note">
               {name(who)} {d.waiting}

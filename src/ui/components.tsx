@@ -113,7 +113,7 @@ function HandInner({
   const mid = (sorted.length - 1) / 2;
   const dealing = useDealing();
   return (
-    <div className={`hand${dealing ? ' dealing' : ''}`} style={dealStyle(deal)}>
+    <div className={`hand${dealing ? ' dealing' : ''}${!small && sorted.length > 10 ? ' many' : ''}`} style={dealStyle(deal)}>
       {sorted.map((c, i) => {
         const ok = !legal || legal.some((l) => sameCard(l, c));
         const off = i - mid;

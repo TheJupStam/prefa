@@ -288,3 +288,15 @@ header .logo {
 .center:has(.decl:not(:empty)) .trick { display: none; }
 .decl { margin-top: calc(var(--cws) * -1.4); } /* overlaps the opponents' card backs (1.5 x cws tall), not their name plates */
 
+
+/* ---------- phone fixes ---------- */
+@media (max-width: 720px) {
+  /* 12 cards (after taking the talon) must fit the screen: tighter fan */
+  .hand.many .card:not(:first-child) { margin-left: calc(var(--cw) * -0.55); }
+  /* recap table fits without sideways scrolling */
+  .result-card { padding: 12px 10px 10px; }
+  .recap { font-size: 0.8rem; }
+  .recap th { padding: 2px 4px; }
+  .recap td { padding: 4px 5px; }
+  .recap small { display: block; margin-left: 0; }
+}
