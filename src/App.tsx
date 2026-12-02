@@ -367,6 +367,13 @@ export default function App() {
       </table>
     );
   };
+  // γλύφω: in a contract hand a non-buyer's kasa only drops when the buyer (kasa 0) licks it.
+  const licks =
+    recap && recap.buyer !== null
+      ? [0, 1, 2]
+          .filter((p) => p !== recap.buyer && recap.dk![p] < 0)
+          .map((p) => d.lick.replace('{buyer}', name(recap.buyer!)).replace('{n}', String(-recap.dk![p])).replace('{name}', name(p)))
+      : [];
 
   const result = game.phase === 'handOver' || game.phase === 'gameOver' ? describeResult(game, d, name) : null;
 
@@ -521,6 +528,11 @@ export default function App() {
             <h3>{game.phase === 'gameOver' ? d.gameOver : d.handOver}</h3>
             <p>{result}</p>
             {recap && <Recap />}
+            {licks.map((t) => (
+              <p key={t} className="lick-note">
+                {t}
+              </p>
+            ))}
             {game.phase === 'gameOver' && (
               <p>
                 <b>{d.finalScore}:</b>{' '}

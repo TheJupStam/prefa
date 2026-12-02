@@ -300,3 +300,5 @@ header .logo {
   .recap td { padding: 4px 5px; }
   .recap small { display: block; margin-left: 0; }
 }
+
+.lick-note { margin: 6px 0 0; font-size: .85rem; color: var(--muted, #c9c2a8); }
