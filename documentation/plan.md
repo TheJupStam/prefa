@@ -1,77 +1,56 @@
-# Prefa (Πρέφα) – Browser Game: Research & Plan
+# Prefa (Πρέφα) – Browser Game: Plan & Status
 
-Status: DRAFT – awaiting answers to open questions (bottom).
+Status: **Playable and deployed** at https://prefa.vercel.app. Now in polish / playtesting. Last updated 2026-12-02.
 
 ## 1. What the game is
 
-Trick-taking game for 3 players (a 4th may sit out as dealer, "τεμπέλης"). 32-card deck (7–A), 10 cards each + 2 face-down talon.
-Greek Prefa is a relative of Russian Preferans and Austrian Préférence. Sources on Greek rules are patchy; details below are
-marked **[confirmed]** (sources agree) or **[?]** (sources conflict / unclear).
+Trick-taking game for 3 players. 32-card deck (7–A), 10 cards each + 2 face-down talon. Greek Prefa is a relative of
+Russian Preferans and Austrian Préférence. Sources on Greek rules are patchy; the rules we implemented, with our choices
+where sources conflict, are in [RULES.md](RULES.md).
 
-## 2. Rules we understand
+## 2. Architecture (as built)
 
-### Deal
-- 32 cards, rank 7<8<9<10<J<Q<K<A. Dealt in 2s, 10 each, 2 to the talon. [confirmed]
+- **Stack:** TypeScript + Vite + React, no backend. State autosaved to localStorage. Hosted on Vercel (with Web Analytics).
+- **Engine** (`src/engine`, pure TS, Vitest): `cards`, `contracts`, `tricks`, `scoring`, `game` state machine
+  (deal → bidding → talon/discard → declare → defence → play → score).
+- **AI** (`src/ai`, pure TS, tested): heuristic bidding/discard/defence plus determinized sampling for card play.
+  Three difficulty levels (easy / medium / hard). Defend margin tuned 30 → 10 so the AI defends ~30% of contracts.
+- **UI** (`src/ui`, `src/App.tsx`): 3-seat table, fanned hand, prompts in the middle of the table, score sheet,
+  EL/EN i18n, player profile (name, avatar, random Greek opponent names), new-game dialog, mobile layout.
+- **Bench** (`bench/`, `npm run bench`): full-game AI benchmarks for balancing.
 
-### Bidding
-- Contract = number of tricks (6–10) + trump suit or no-trump (άχρωμα). [confirmed]
-- Suit ladder, low→high (Greek): ♣ < ♠ < ♦ < ♥ < NT. (Russian is ♠<♣<♦<♥.) [confirmed in Greek sources]
-- Each bid must outrank the previous; pass is final. [confirmed]
-- Winner takes talon (12 cards), discards 2, and may raise the contract. [confirmed]
-- Special: "Πρέφα" highest bid (ends auction), "και οι άσοι" (4 aces bonus). [? only Greek Wikipedia]
-- All pass → hand played with reversed goal (avoid tricks). Scoring [?]. (Russian: "raspasy")
+## 3. Milestones
 
-### Defence
-- Defenders must jointly take 10 − contract tricks. Minimum quotas: 6 → 2+2, 7 → 2+1, 8/9 → 1+1. [confirmed]
-- Each defender may play or pass (Russian terms: whist / pass / half-whist). Exact Greek options [?]
+| # | Milestone | Status |
+|---|---|---|
+| 1 | Engine: cards, deal, trick play, legal moves + tests | ✅ Done |
+| 2 | Bidding, talon, declaration, defence choices | ✅ Done |
+| 3 | Scoring (kasa/kapikia), full-game loop, settlement | ✅ Done |
+| 4 | Heuristic AI, end-to-end playable | ✅ Done |
+| 5 | UI: table, hand, bidding panel, score sheet | ✅ Done |
+| 6 | Stronger AI (determinized sampling), difficulty levels | ✅ Done (still being tuned) |
+| 7 | Polish: EL/EN, autosave, rules, mobile, animations | ✅ Mostly done (see below) |
+| 8 | Playtest, balance AI, bug-fix | 🔄 In progress (issues via GitHub) |
 
-### Trick play
-- Must follow suit; if void, must trump if able; highest trump wins, else highest of led suit. [confirmed]
-- Not forced to overtake. Winner leads next.
+### Recent work
+- Deal animation from the dealer's seat with a labelled dealer tag; only runs right after a deal.
+- End-of-hand result + recap (tricks vs needed, kasa/kapikia change) as a table overlay.
+- Bidding / discard / defence prompts moved to the middle of the table so the hand stays visible.
+- Declaration pane sized so opponents' name plates stay visible.
+- Options: see opponents' cards, play both defenders yourself.
+- Defence rules: a passing defender's cards stay out of play; a lone defender plays 2-card tricks vs the buyer.
+- Player customisation, README, issue forms, Vercel Analytics.
 
-### Scoring – two competing systems
-**Greek (κάσα / καπίκια):** each player starts with a kasa of 30 or 40 [?]; making a contract reduces your kasa by its value,
-failing raises it ("μέσα"); defenders are paid in kapikia per trick; goal: reach 0. Many details unclear (γλύφω, penalties,
-overtricks, all-pass).
-Value table (unverified, possibly garbled): 6 tricks → 2/3/4/5/6 for ♣/♠/♦/♥/NT; 7 → 7,7,7,7,8; 8 → 8,8,8,8,9; 9 → 9..10; 10 → 10.
-
-**Russian (pool / mountain / whist):** fully specified (see pagat/Wikipedia "Preferans", Sochi scoring): contract values 6→2, 7→4,
-8→6, 9→8, 10→10, misère→10; pool/dump/whist with 10:1 ratio; settlement with "American aid". Well documented, easy to implement.
-
-## 3. Proposed architecture
-
-- **Stack:** TypeScript + Vite, framework-free or React for UI; no backend; state in localStorage.
-- **Engine (pure TS, no DOM, fully unit-tested – Vitest):**
-  - `cards` (deck, shuffle w/ seedable RNG, ranks/suits)
-  - `rules` (legal plays, trick winner, bid ladder, quotas)
-  - `game` state machine: Deal → Bidding → Talon/Discard → Declare → Defence choice → Play → Score
-  - `scoring` (pluggable ruleset: greek | sochi | leningrad)
-- **AI (pure TS):**
-  - Bidding: hand evaluation (trump length, high cards, sure tricks) → max bid
-  - Discard: void/short-suit heuristics
-  - Play: Monte-Carlo / determinized sampling (sample opponents' hidden cards consistent with play so far, simulate with a
-    heuristic policy) – the standard approach for imperfect-info trick games; difficulty = number of samples
-  - Defender decision (play/pass) via same simulation
-- **UI:** table with 3 seats, your hand fanned at the bottom, bidding panel, score sheet view, card SVGs/CSS, animations,
-  Greek/English language toggle, rules help page.
-
-## 4. Milestones
-1. Engine: cards, deal, trick play, legal-move rules + tests
-2. Bidding + talon + contract declaration + defence choices
-3. Scoring (chosen ruleset) + full-game loop + settlement
-4. Basic AI (heuristic) → playable end-to-end in console/test harness
-5. UI: table, hand, trick animation, bidding panel, score sheet
-6. Stronger AI (Monte-Carlo), difficulty levels
-7. Polish: i18n (EL/EN), save/resume, undo-hint, rules page, mobile layout
-8. Playtest, balance AI, bug-fix
-
-## 5. Decisions (from user)
+## 4. Decisions
 - Scoring: Greek kasa/kapikia (ruleset kept pluggable internally).
-- House rules: unknown – use best-documented defaults, make them configurable options.
+- House rules unknown → best-documented defaults, configurable where sensible (e.g. starting kasa 30/40/50).
 - Stack: TypeScript + Vite + React, no backend.
-- UI: Greek + English toggle; strong AI with difficulty levels.
+- UI: Greek + English; AI with difficulty levels.
 
-## 6. Still to resolve during implementation
-Exact kasa-scoring details (starting kasa 30 vs 40, penalty for down 2+, overtricks, γλύφω, all-pass scoring, κόντρα,
-verified contract-value table). Plan: fetch Greek Wikipedia raw text + Stratosgear remaining parts, then fix defaults in a
-`RULES.md` and expose as settings.
+## 5. Open items / next steps
+- **Rules still unverified** (defaults chosen in RULES.md): γλύφω payout, all-pass scoring amounts, who pays when buyer and
+  defender both fail, overtricks, starting kasa.
+- **Not in v1** (deliberately): "Πρέφα" bid, "και οι άσοι" bonus, κόντρα, τεμπέλης (4th player), "τα παίρνω".
+- Continue AI balancing with `npm run bench`, especially the hard level.
+- Triage player-reported issues (rule differences are welcome; Prefa has many house variants).
+- Keep this plan and RULES.md in sync when rules or defaults change.
