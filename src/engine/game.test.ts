@@ -29,8 +29,8 @@ describe('scoring', () => {
     expect(o.ledger.pts[0]).toBe(-(3 * 5 * 2) * 2);
   });
   it('defender short of quota pays buyer', () => {
-    // 6♣ value 2; defender 2 took 1 (quota 2) -> pays 20 - 2 = 18
-    const o = scoreContract(ledger(), 0, { tricks: 6, trump: 'C' }, 1, [1, 2], [6, 3, 1]);
+    // 6♠ value 2; defender 2 took 1 (quota 2) -> pays 20 - 2 = 18
+    const o = scoreContract(ledger(), 0, { tricks: 6, trump: 'S' }, 1, [1, 2], [6, 3, 1]);
     expect(o.ledger.pts).toEqual([-6 + 18, 6, -18]);
   });
   it('γλύφω: buyer at zero licks largest kasa', () => {

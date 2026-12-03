@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { chooseAction, type Level } from './ai';
 import { visibleSeats } from './ai/sample';
 import type { Card } from './engine/cards';
 import { sameCard } from './engine/cards';
 import { contractRank, defenderQuotas, type Contract } from './engine/contracts';
 import { applyAction, controller, firstDefender, newGame, type Action, type GameState } from './engine/game';
-import { legalPlays } from './engine/tricks';
-import { CardBacks, CardView, ContractGrid, HandView, contractLabel, trumpSymbol, type DealFrom } from './ui/components';
+import { legalPlays, trickWinner } from './engine/tricks';
+import { CardBacks, CardView, ContractGrid, HandView, TrickHistory, contractLabel, trumpSymbol, type DealFrom, type PlayedTrick } from './ui/components';
 import { getDict, type Lang } from './ui/i18n';
+import { buzz, playSfx } from './ui/sound';
 import { APP_VERSION } from './pwa';
 import { applyTheme, loadTheme, type Theme } from './ui/theme';
 import { ProfileDialog } from './ui/ProfileDialog';
@@ -63,13 +64,15 @@ function loadProfile(): Profile | null {
 interface Settings {
   showOpen: boolean;
   controlBoth: boolean;
+  sound: boolean;
+  vibrate: boolean;
 }
 const SETTINGS_KEY = 'prefa-settings';
 function loadSettings(): Settings {
   try {
-    return { showOpen: false, controlBoth: false, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+    return { showOpen: false, controlBoth: false, sound: false, vibrate: true, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
   } catch {
-    return { showOpen: false, controlBoth: false };
+    return { showOpen: false, controlBoth: false, sound: false, vibrate: true };
   }
 }
 
@@ -109,6 +112,7 @@ export default function App() {
   const [history, setHistory] = useState<HistoryEntry[]>(saved?.history ?? []);
   const [showHistory, setShowHistory] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  const [showTricks, setShowTricks] = useState(false);
   const [picked, setPicked] = useState<Card[]>([]);
   const [finalContract, setFinalContract] = useState<Contract | null>(null);
   const [settings, setSettings] = useState<Settings>(loadSettings);
@@ -225,6 +229,59 @@ export default function App() {
   const legalNow: Card[] | undefined =
     game.phase === 'play' && myTurn ? legalPlays(h.hands[h.turn], h.trick, h.contract!.trump) : undefined;
 
+  // Tricks played so far this hand, rebuilt from the card log (so older saves work too).
+  const playedTricks = useMemo<PlayedTrick[]>(() => {
+    if (!h.contract && !h.allPass) return [];
+    const trump = h.contract?.trump ?? 'N';
+    const n = h.allPass ? 3 : 1 + h.defence.filter((x, i) => i !== h.buyer && x === true).length;
+    const out: PlayedTrick[] = [];
+    for (let i = 0; i + n <= h.log.length; i += n) {
+      const chunk = h.log.slice(i, i + n);
+      const cards = chunk.map((e) => e.card);
+      const seats = chunk.map((e) => e.seat);
+      out.push({ cards, seats, winner: seats[trickWinner(cards, trump)] });
+    }
+    return out;
+  }, [h.log, h.contract, h.allPass, h.defence, h.buyer]);
+
+  // Sound effects and haptics. Refs hold the previous values so nothing fires on load.
+  const prev = useRef({ cards: h.log.length, tricks: h.trickNo, turn: false, hand: game.handNo });
+  useEffect(() => {
+    const p = prev.current;
+    if (p.hand !== game.handNo) {
+      p.hand = game.handNo;
+      p.cards = h.log.length;
+      p.tricks = h.trickNo;
+      p.turn = false;
+      if (settings.sound) playSfx('deal');
+    }
+    if (h.log.length > p.cards && settings.sound) playSfx('card');
+    if (h.trickNo > p.tricks && h.lastTrick && settings.sound) {
+      setTimeout(() => playSfx(h.lastTrick!.winner === HUMAN ? 'win' : 'lose'), 250);
+    }
+    const nowTurn = myTurn && game.phase !== 'handOver' && game.phase !== 'gameOver';
+    if (nowTurn && !p.turn) {
+      if (settings.sound) setTimeout(() => playSfx('turn'), 350);
+      if (settings.vibrate) buzz();
+    }
+    p.cards = h.log.length;
+    p.tricks = h.trickNo;
+    p.turn = nowTurn;
+  }, [game, myTurn]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // What the rules ask of the human right now (follow suit / must trump / free choice).
+  const playHint = (() => {
+    if (game.phase !== 'play' || !myTurn || !h.contract || h.trick.length === 0) return null;
+    const led = h.trick[0].suit;
+    const hand = h.hands[h.turn];
+    const suitName = `${trumpSymbol(led, d)} ${d.suits[led]}`;
+    if (hand.some((c) => c.suit === led)) return d.hintFollow.replace('{s}', suitName);
+    const tr = h.contract.trump;
+    if (tr !== 'N' && hand.some((c) => c.suit === tr))
+      return d.hintTrump.replace('{s}', suitName).replace('{t}', `${trumpSymbol(tr, d)} ${d.suits[tr]}`);
+    return d.hintFree.replace('{s}', suitName);
+  })();
+
   function togglePick(c: Card) {
     setPicked((p) => (p.some((x) => sameCard(x, c)) ? p.filter((x) => !sameCard(x, c)) : p.length < 2 ? [...p, c] : p));
   }
@@ -290,12 +347,12 @@ export default function App() {
           </div>
           {(game.phase === 'play' || game.phase === 'handOver') && !h.allPass && buyer !== null && (
             <div className="nums">
-              {d.tricksWon}: <b>{h.tricksWon[s]}</b>
+              {d.tricksWon}: <b key={h.tricksWon[s]} className="bump">{h.tricksWon[s]}</b>
             </div>
           )}
           {h.allPass && game.phase !== 'bidding' && (
             <div className="nums">
-              {d.tricksWon}: <b>{h.tricksWon[s]}</b>
+              {d.tricksWon}: <b key={h.tricksWon[s]} className="bump">{h.tricksWon[s]}</b>
             </div>
           )}
         </div>
@@ -397,6 +454,11 @@ export default function App() {
             </span>
           )}
           {h.allPass && game.phase === 'play' && <span className="chip">{d.allPass}</span>}
+          {(game.phase === 'play' || game.phase === 'handOver') && playedTricks.length > 0 && (
+            <button className="chip tricks-btn" onClick={() => setShowTricks(true)}>
+              ↺ {d.playedTricks} ({playedTricks.length})
+            </button>
+          )}
         </div>
         <div className="controls">
           <button onClick={() => setShowHistory((v) => !v)}>{d.history}</button>
@@ -442,6 +504,14 @@ export default function App() {
                 <small>{d.controlBothHint}</small>
               </span>
               <input type="checkbox" checked={settings.controlBoth} onChange={(e) => setSettings({ ...settings, controlBoth: e.target.checked })} />
+            </label>
+            <label className="row toggle">
+              <span>{d.sound}</span>
+              <input type="checkbox" checked={settings.sound} onChange={(e) => setSettings({ ...settings, sound: e.target.checked })} />
+            </label>
+            <label className="row toggle">
+              <span>{d.vibrate}</span>
+              <input type="checkbox" checked={settings.vibrate} onChange={(e) => setSettings({ ...settings, vibrate: e.target.checked })} />
             </label>
             <div className="row">
               <small>
@@ -531,7 +601,11 @@ export default function App() {
               {d.lonePlay.replace('{name}', passerName)}
             </div>
           )}
-          {game.phase === 'play' && myTurn && <div className="note">{d.playCard}</div>}
+          {game.phase === 'play' && myTurn && (
+            <div className="note yourturn">
+              <b>{d.yourTurn}</b> · {playHint ?? d.playCard}
+            </div>
+          )}
           {who >= 0 && !myTurn && game.phase !== 'handOver' && (
             <div className="note">
               {name(who)} {d.waiting}
@@ -652,13 +726,17 @@ export default function App() {
         />
       )}
 
+      {showTricks && (
+        <TrickHistory d={d} tricks={playedTricks} trump={h.contract?.trump ?? 'N'} name={name} onClose={() => setShowTricks(false)} />
+      )}
+
       {showRules && (
         <div className="modal" onClick={() => setShowRules(false)}>
           <div className="modal-body" onClick={(e) => e.stopPropagation()}>
             <h2>{d.rules}</h2>
             <ul>{d.rulesText.map((t) => <li key={t}>{t}</li>)}</ul>
             <p className="suits">
-              {(['C', 'S', 'D', 'H', 'N'] as const).map((t) => `${trumpSymbol(t, d)} ${d.suits[t]}`).join('  ·  ')}
+              {(['S', 'C', 'D', 'H', 'N'] as const).map((t) => `${trumpSymbol(t, d)} ${d.suits[t]}`).join('  ·  ')}
             </p>
             <button onClick={() => setShowRules(false)}>{d.closeRules}</button>
           </div>

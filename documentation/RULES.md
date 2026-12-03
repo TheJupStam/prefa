@@ -7,10 +7,10 @@ where sources are silent or conflict.
 - 32 cards, rank 7<8<9<10<J<Q<K<A. 3 players. Deal 2-2-… : 10 each, 2 to the talon (κάτω), in two-card batches.
 - First to bid: player to dealer's right; play proceeds in one fixed direction. Dealer rotates.
 
-## Suits (low→high): Μπαστούνια ♣ (Πρώτα) < Σπαθιά ♠ (Δεύτερα) < Καρά ♦ (Τρίτα) < Κούπες ♥ (Τέταρτα) < Άχροα (no trump)
+## Suits (low→high): Σπαθιά ♠ (Πρώτα) < Μπαστούνια ♣ (Δεύτερα) < Καρά ♦ (Τρίτα) < Κούπες ♥ (Τέταρτα) < Άχροα (no trump)
 
 ## Contract value table (kasa units; also kapikia per defender trick)
-| Tricks | ♣ | ♠ | ♦ | ♥ | Άχροα |
+| Tricks | ♠ | ♣ | ♦ | ♥ | Άχροα |
 |---|---|---|---|---|---|
 | 6 | 2 | 3 | 4 | 5 | 6 |
 | 7 | 7 | 7 | 7 | 7 | 8 |
@@ -19,7 +19,7 @@ where sources are silent or conflict.
 | 10 | 10 | 10 | 10 | 10 | 10 |
 
 ## Bidding
-- Ladder: 6♣ < 6♠ < 6♦ < 6♥ < 6NT < 7♣ … < 10NT. Each bid must be higher than the previous. Pass is final.
+- Ladder: 6♠ < 6♣ < 6♦ < 6♥ < 6NT < 7♣ … < 10NT. Each bid must be higher than the previous. Pass is final.
 - Winner (αγοραστής) takes the talon (12 cards), discards 2 (σκάρτα), then declares final contract ≥ winning bid.
 - ⚙ Not in v1: "Πρέφα" bid, "και οι άσοι" bonus, κόντρα, τεμπέλης (4th player), "τα παίρνω".
 

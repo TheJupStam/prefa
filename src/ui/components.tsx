@@ -54,6 +54,62 @@ export function CardView({
   );
 }
 
+export interface PlayedTrick {
+  cards: Card[];
+  seats: number[];
+  winner: number;
+}
+
+/** Every trick played so far this hand, newest first, with the winning card highlighted. */
+export function TrickHistory({
+  d,
+  tricks,
+  trump,
+  name,
+  onClose,
+}: {
+  d: Dict;
+  tricks: PlayedTrick[];
+  trump: Trump;
+  name: (seat: number) => string;
+  onClose: () => void;
+}) {
+  return (
+    <div className="modal" onClick={onClose}>
+      <div className="modal-body tricklog" onClick={(e) => e.stopPropagation()}>
+        <h2>{d.playedTricks}</h2>
+        <p className="suits">
+          {d.trump}: {trumpSymbol(trump, d)}
+        </p>
+        {tricks.length === 0 ? (
+          <p>—</p>
+        ) : (
+          <ol className="tricks">
+            {tricks
+              .map((t, i) => ({ t, no: i + 1 }))
+              .reverse()
+              .map(({ t, no }) => (
+                <li key={no}>
+                  <span className="no">{no}</span>
+                  <span className="cards">
+                    {t.cards.map((c, i) => (
+                      <span key={i} className={`mini${t.seats[i] === t.winner ? ' won' : ''}`}>
+                        <img src={faceUrl(c)} alt={`${RANK_LABEL[c.rank]}${SUIT_SYMBOL[c.suit]}`} draggable={false} />
+                        <small>{name(t.seats[i])}</small>
+                      </span>
+                    ))}
+                  </span>
+                  <span className="winner">🏆 {name(t.winner)}</span>
+                </li>
+              ))}
+          </ol>
+        )}
+        <button onClick={onClose}>{d.close}</button>
+      </div>
+    </div>
+  );
+}
+
 export interface DealFrom {
   fx: string;
   fy: string;

@@ -1,14 +1,14 @@
 import type { Suit } from './cards';
 
 export type Trump = Suit | 'N'; // N = άχρωμα (no trump)
-export const TRUMP_ORDER: Trump[] = ['C', 'S', 'D', 'H', 'N'];
+export const TRUMP_ORDER: Trump[] = ['S', 'C', 'D', 'H', 'N']; // ♠ < ♣ < ♦ < ♥ < NT
 
 export interface Contract {
   tricks: 6 | 7 | 8 | 9 | 10;
   trump: Trump;
 }
 
-// rows: tricks 6..10 ; columns: C S D H N  (see documentation/RULES.md)
+// rows: tricks 6..10 ; columns: S C D H N (by ladder position) (see documentation/RULES.md)
 const VALUES: Record<number, number[]> = {
   6: [2, 3, 4, 5, 6],
   7: [7, 7, 7, 7, 8],

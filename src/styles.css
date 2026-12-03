@@ -145,7 +145,8 @@ header .logo {
 .seat.right { grid-area: right; }
 .seat.bottom { grid-area: bottom; }
 .seat { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 6px 4px; border-radius: 18px; transition: background .25s, box-shadow .25s; }
-.seat.turn { background: rgba(255, 255, 255, 0.05); box-shadow: 0 0 0 2px rgb(var(--glow-rgb) / 0.8), 0 0 28px rgb(var(--glow-rgb) / 0.3); }
+.seat.turn { background: rgba(255, 255, 255, 0.05); box-shadow: 0 0 0 2px rgb(var(--glow-rgb) / 0.8), 0 0 28px rgb(var(--glow-rgb) / 0.3); animation: turnPulse 1.6s ease-in-out infinite; }
+.seat.turn .plate { border-color: rgb(var(--glow-rgb) / 0.9); }
 
 .plate {
   position: relative; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center;
@@ -244,9 +245,9 @@ header .logo {
 @keyframes slideLeft { from { opacity: 0; translate: -140px -40px; } to { opacity: 1; translate: 0 0; } }
 @keyframes slideRight { from { opacity: 0; translate: 140px -40px; } to { opacity: 1; translate: 0 0; } }
 @keyframes slideBottom { from { opacity: 0; translate: 0 150px; } to { opacity: 1; translate: 0 0; } }
-@keyframes sweepLeft { to { translate: -280px -150px; scale: 0.35; opacity: 0; } }
-@keyframes sweepRight { to { translate: 280px -150px; scale: 0.35; opacity: 0; } }
-@keyframes sweepBottom { to { translate: 0 230px; scale: 0.35; opacity: 0; } }
+@keyframes sweepLeft { to { translate: -280px -150px; scale: 0.35; opacity: 0; rotate: -25deg; } }
+@keyframes sweepRight { to { translate: 280px -150px; scale: 0.35; opacity: 0; rotate: 25deg; } }
+@keyframes sweepBottom { to { translate: 0 230px; scale: 0.35; opacity: 0; rotate: 15deg; } }
 @keyframes winPop { 0% { scale: 1; } 40% { scale: 1.14; } 100% { scale: 1.06; } }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgb(var(--glow-rgb) / 0.8); } 100% { box-shadow: 0 0 0 26px rgb(var(--glow-rgb) / 0); } }
 @keyframes plus { 0% { opacity: 0; translate: 0 10px; } 15% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -26px; } }
@@ -371,3 +372,22 @@ header .logo {
 .lick-note { margin: 6px 0 0; font-size: .85rem; color: var(--muted, #c9c2a8); }
 
 .update-banner { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-radius: 14px; background: var(--pop-bg-a); border: 1px solid rgb(var(--accent-rgb) / 0.5); box-shadow: 0 8px 24px rgb(var(--shadow-rgb) / 0.35); font-size: .95rem; }
+
+/* ---------- turn highlight, trick bump, trick history ---------- */
+@keyframes turnPulse { 0%, 100% { box-shadow: 0 0 0 2px rgb(var(--glow-rgb) / 0.7), 0 0 18px rgb(var(--glow-rgb) / 0.25); } 50% { box-shadow: 0 0 0 3px rgb(var(--glow-rgb) / 1), 0 0 38px rgb(var(--glow-rgb) / 0.55); } }
+@keyframes bump { 0% { scale: 1; } 35% { scale: 1.9; color: var(--gold); } 100% { scale: 1; } }
+.plate .nums b.bump { display: inline-block; animation: bump .7s ease-out; }
+.note.yourturn { color: var(--on-accent); background: linear-gradient(135deg, var(--gold), var(--gold-2)); font-weight: 500; animation: turnPulse 1.6s ease-in-out infinite; text-align: center; }
+.tricks-btn { cursor: pointer; font: inherit; color: inherit; }
+.tricklog { max-height: 80vh; overflow: auto; }
+.tricklog .tricks { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tricklog li { display: grid; grid-template-columns: 1.6em 1fr auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: rgba(128, 128, 128, 0.12); }
+.tricklog .no { font-weight: 700; opacity: 0.7; }
+.tricklog .cards { display: flex; gap: 6px; flex-wrap: wrap; }
+.tricklog .mini { display: flex; flex-direction: column; align-items: center; gap: 1px; opacity: 0.7; }
+.tricklog .mini img { width: 40px; height: auto; border-radius: 4px; display: block; }
+.tricklog .mini small { font-size: 0.62rem; max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tricklog .mini.won { opacity: 1; }
+.tricklog .mini.won img { box-shadow: 0 0 0 2px var(--gold); }
+.tricklog .winner { font-size: 0.78rem; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .seat.turn, .note.yourturn { animation: none; } }
