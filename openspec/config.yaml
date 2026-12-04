@@ -1,0 +1,39 @@
+schema: spec-driven
+
+context: |
+  Prefa is a Greek 3-player card game (Πρέφα) in the browser: TypeScript, React, Vite, no backend.
+  Rule choices where sources conflict (γλύφω payout, all-pass amounts, starting kasa) are our own defaults
+  and are tracked in documentation/RULES.md; keep that file and the specs in sync when rules change.
+  The UI is bilingual (Greek default, English); new user-facing text needs both languages in src/ui/i18n.ts.
+  Markdown files live in documentation/ (user convention); do not push to a remote unless asked.
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
