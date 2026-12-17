@@ -66,13 +66,14 @@ interface Settings {
   controlBoth: boolean;
   sound: boolean;
   vibrate: boolean;
+  hints: boolean;
 }
 const SETTINGS_KEY = 'prefa-settings';
 function loadSettings(): Settings {
   try {
-    return { showOpen: false, controlBoth: false, sound: false, vibrate: true, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+    return { showOpen: false, controlBoth: false, sound: false, vibrate: true, hints: false, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
   } catch {
-    return { showOpen: false, controlBoth: false, sound: false, vibrate: true };
+    return { showOpen: false, controlBoth: false, sound: false, vibrate: true, hints: false };
   }
 }
 
@@ -271,7 +272,7 @@ export default function App() {
 
   // What the rules ask of the human right now (follow suit / must trump / free choice).
   const playHint = (() => {
-    if (game.phase !== 'play' || !myTurn || !h.contract || h.trick.length === 0) return null;
+    if (!settings.hints || game.phase !== 'play' || !myTurn || !h.contract || h.trick.length === 0) return null;
     const led = h.trick[0].suit;
     const hand = h.hands[h.turn];
     const suitName = `${trumpSymbol(led, d)} ${d.suits[led]}`;
@@ -504,6 +505,13 @@ export default function App() {
                 <small>{d.controlBothHint}</small>
               </span>
               <input type="checkbox" checked={settings.controlBoth} onChange={(e) => setSettings({ ...settings, controlBoth: e.target.checked })} />
+            </label>
+            <label className="row toggle">
+              <span>
+                {d.hints}
+                <small>{d.hintsHint}</small>
+              </span>
+              <input type="checkbox" checked={settings.hints} onChange={(e) => setSettings({ ...settings, hints: e.target.checked })} />
             </label>
             <label className="row toggle">
               <span>{d.sound}</span>
